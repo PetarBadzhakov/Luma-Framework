@@ -162,6 +162,7 @@
 
 #include "reshade/reshade.hpp"
 #include "utils/config.hpp"
+#include "utils/dev_trace.hpp"
 #include "utils/log.hpp"
 #include "utils/modules.hpp"
 #include "utils/native_resource.hpp"
@@ -12180,8 +12181,10 @@ void PreCreateDevice(UINT& flags, const D3D_FEATURE_LEVEL*& feature_levels, UINT
 
 void PostCreateDevice(ID3D11Device* device)
 {
+   Luma::Utils::DevTrace::Line("Luma's device setup starts: device {}", static_cast<const void*>(device));
    OnInitDevice(device);
    game->PostCreateDevice(device);
+   Luma::Utils::DevTrace::Line("Luma's device setup ends: device {}", static_cast<const void*>(device));
 }
 
 void OnDeviceDestroyed(ID3D11Device* device)
@@ -13041,6 +13044,7 @@ BOOL APIENTRY CoreMain(HMODULE h_module, DWORD fdw_reason, LPVOID lpv_reserved)
       Luma::Utils::Modules::SetSelf(h_module);
       Luma::Utils::Log::Open(Luma::Utils::Modules::SelfDirectory() / "Luma.log");
       Config::Load(Luma::Utils::Modules::SelfDirectory() / "Luma.toml");
+      Luma::Utils::DevTrace::InstallCrashTrace();
 
 // Some games like to crash or have input issues if a debugger is present on boot, so make it optional
 #if (DEVELOPMENT || _DEBUG) && !defined(DISABLE_AUTO_DEBUGGER)
@@ -13089,6 +13093,8 @@ BOOL APIENTRY CoreMain(HMODULE h_module, DWORD fdw_reason, LPVOID lpv_reserved)
    }
    case DLL_PROCESS_DETACH:
    {
+      Luma::Utils::DevTrace::Line("DLL_PROCESS_DETACH, the process is exiting: {}", lpv_reserved != nullptr);
+      Luma::Utils::DevTrace::RemoveCrashTrace();
       // First: a detour still reached (a thread inside one, a hook left in another tool's chain) only calls its original from now
       // on, never "game" below once it's deleted
       Luma::Hooks::Scope::SetBypass(true);

@@ -4,6 +4,8 @@
 
 #include <dxgi1_6.h>
 #include <intrin.h>
+
+#include "../utils/dev_trace.hpp"
 #include <algorithm>
 #include <atomic>
 #include <mutex>
@@ -49,7 +51,12 @@ namespace DXGIHooks
       {
          const HRESULT hr = adapter_get_desc1_hook.stdcall<HRESULT>(adapter, desc);
          if (SUCCEEDED(hr) && desc && Hooks::IsAddressInModule(_ReturnAddress(), vendor_id_override_module))
+         {
+            static std::atomic<int> trace_count = 0;
+            if (Luma::Utils::DevTrace::Allow(trace_count, 8))
+               Luma::Utils::DevTrace::Line("AMD spoof: GetDesc1 vendor {:#06x} reported as {:#06x} to {}", desc->VendorId, UINT(vendor_id_override), Luma::Utils::DevTrace::Where(_ReturnAddress()));
             desc->VendorId = vendor_id_override;
+         }
          return hr;
       }
 
@@ -82,7 +89,10 @@ namespace DXGIHooks
       Microsoft::WRL::ComPtr<IDXGIAdapter1> adapter_1;
       if (!adapter || FAILED(adapter->QueryInterface(IID_PPV_ARGS(&adapter_1))))
          return false;
-      auto hook = safetyhook::InlineHook::create(Hooks::GetVirtualFunction(adapter_1.Get(), adapter_get_desc1_index), reinterpret_cast<void*>(&HookedAdapterGetDesc1), safetyhook::InlineHook::StartDisabled);
+      void* const target = Hooks::GetVirtualFunction(adapter_1.Get(), adapter_get_desc1_index);
+      Luma::Utils::DevTrace::Line("AMD spoof: hooking IDXGIAdapter1::GetDesc1 at {}, first bytes {}", Luma::Utils::DevTrace::Where(target), Luma::Utils::DevTrace::FirstBytes(target));
+      auto hook = safetyhook::InlineHook::create(target, reinterpret_cast<void*>(&HookedAdapterGetDesc1), safetyhook::InlineHook::StartDisabled);
+      Luma::Utils::DevTrace::Line("AMD spoof: GetDesc1 hook created: {}", bool(hook));
       if (!hook)
          return false;
       adapter_get_desc1_hook = std::move(*hook);

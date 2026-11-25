@@ -1,5 +1,6 @@
 #include "XeSS.h"
 #include "../utils/log.hpp"
+#include "../utils/dev_trace.hpp"
 
 #if ENABLE_XESS
 
@@ -83,7 +84,8 @@ namespace Intel
       // The DX11 and DX12 dlls export the API agnostic functions with the same names
       bool InitInstance(XeSSInstanceData& data, ID3D11Device* device, IDXGIAdapter* adapter)
       {
-         data.destroy_context = reinterpret_cast<decltype(&xessDestroyContext)>(GetProcAddress(data.module, "xessDestroyContext"));
+         Luma::Utils::DevTrace::Line("XeSS setup starts: device {}, adapter {}", static_cast<const void*>(device), Luma::Utils::DevTrace::Adapter(adapter));
+         data.destroy_context =reinterpret_cast<decltype(&xessDestroyContext)>(GetProcAddress(data.module, "xessDestroyContext"));
          data.get_optimal_input_resolution = reinterpret_cast<decltype(&xessGetOptimalInputResolution)>(GetProcAddress(data.module, "xessGetOptimalInputResolution"));
          data.set_velocity_scale = reinterpret_cast<decltype(&xessSetVelocityScale)>(GetProcAddress(data.module, "xessSetVelocityScale"));
          const auto set_logging_callback = reinterpret_cast<decltype(&xessSetLoggingCallback)>(GetProcAddress(data.module, "xessSetLoggingCallback"));

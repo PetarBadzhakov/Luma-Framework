@@ -11,6 +11,7 @@
 #include "../utils/system.h"
 #include "../interop/D3D12Interop.h"
 #include "../spoofing/FidelityFXHooks.h"
+#include "../utils/dev_trace.hpp"
 
 
 #include <format>
@@ -90,7 +91,13 @@ namespace FidelityFX
       {
          if (!data.spoof_amd)
             return false;
+         static std::atomic<int> trace_count = 0;
+         const bool trace = Luma::Utils::DevTrace::Allow(trace_count, 24);
+         if (trace)
+            Luma::Utils::DevTrace::Line("FSR 4 AMD spoof window opens (waits for the spoof lock), upscaler dll {}", Luma::Utils::DevTrace::Where(data.ffx_upscaler_module));
          const bool spoofing = FidelityFXHooks::BeginAMDSpoofing(data.ffx_upscaler_module);
+         if (trace)
+            Luma::Utils::DevTrace::Line("FSR 4 AMD spoof window open: {}", spoofing);
          if (!spoofing)
             Log(Luma::Utils::Log::Level::Error, "Failed to spoof an AMD GPU");
          return spoofing;
@@ -98,6 +105,9 @@ namespace FidelityFX
 
       void EndAMDSpoofing(bool spoofing)
       {
+         static std::atomic<int> trace_count = 0;
+         if (spoofing && Luma::Utils::DevTrace::Allow(trace_count, 24))
+            Luma::Utils::DevTrace::Line("FSR 4 AMD spoof window closes");
          if (spoofing)
             FidelityFXHooks::EndAMDSpoofing();
       }
@@ -156,6 +166,7 @@ namespace FidelityFX
             return false;
          }
 
+         Luma::Utils::DevTrace::Line("FSR 4 setup starts: device {}, adapter {}", static_cast<const void*>(device), Luma::Utils::DevTrace::Adapter(adapter));
          if (!D3D12Interop::Init(data.interop, device, adapter))
             return false;
 
@@ -163,12 +174,16 @@ namespace FidelityFX
          data.auto_selectable = data.interop.adapter_desc.VendorId == vendor_id_amd;
          if (!data.auto_selectable)
          {
+            Luma::Utils::DevTrace::Line("FSR 4: not an AMD GPU ({:#06x}), creating the AMD spoof hooks", data.interop.adapter_desc.VendorId);
             data.spoof_amd = FidelityFXHooks::Init(data.interop.adapter.Get());
+            Luma::Utils::DevTrace::Line("FSR 4: AMD spoof hooks created: {}", data.spoof_amd);
             if (!data.spoof_amd)
                Log(Luma::Utils::Log::Level::Error, "Failed to create the hooks to spoof an AMD GPU");
          }
 
+         Luma::Utils::DevTrace::Line("FSR 4: querying the upscaler versions");
          const std::string fsr4_version = QueryFSR4Version(data);
+         Luma::Utils::DevTrace::Line("FSR 4: upscaler version '{}'", fsr4_version);
          if (fsr4_version.empty())
             return false;
          Log(Luma::Utils::Log::Level::Info, std::format("Initialized FSR {}{}", fsr4_version, data.spoof_amd ? std::format(" (spoofing an AMD GPU, the real vendor id is {:#06x})", data.interop.adapter_desc.VendorId) : ""));
@@ -294,9 +309,11 @@ namespace FidelityFX
       api_version_desc.version = FFX_UPSCALER_VERSION;
       backend_desc.header.pNext = &api_version_desc.header;
 
+      Luma::Utils::DevTrace::Line("FSR 4 context creation starts: render {}x{}, output {}x{}", settings_data.render_width, settings_data.render_height, settings_data.output_width, settings_data.output_height);
       const bool spoofing = BeginAMDSpoofing(*custom_data);
       const ffxReturnCode_t ret = custom_data->ffx_create_context(&custom_data->context, &context_desc.header, nullptr);
       EndAMDSpoofing(spoofing);
+      Luma::Utils::DevTrace::Line("FSR 4 context creation returned {}", int(ret));
       if (ret != FFX_API_RETURN_OK)
       {
          LogError(*custom_data, std::format("ffxCreateContext failed (render {}x{}, output {}x{}), error = {}", settings_data.render_width, settings_data.render_height, settings_data.output_width, settings_data.output_height, ret));

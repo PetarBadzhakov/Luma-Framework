@@ -14,6 +14,7 @@
 #include "hooks/scope.hpp"
 #include "hooks/slots.h"
 #include "utils/depth_guard.hpp"
+#include "utils/dev_trace.hpp"
 #include "utils/log.hpp"
 
 using Microsoft::WRL::ComPtr;
@@ -144,6 +145,7 @@ void OnDeviceReleased(IUnknown* device)
 // Gives the game the proxy. Returns the real device, null if Luma ignores it.
 ID3D11Device* OnDeviceCreated(HRESULT result, ID3D11Device** device_pointer, ID3D11DeviceContext** context_pointer)
 {
+   Utils::DevTrace::Line("D3D11 device created: failed {}, inside Luma's scope (so Luma ignores it) {}", FAILED(result), Scope::IsActive());
    if (FAILED(result) || Scope::IsActive())
       return nullptr;
    // Callers that only check support pass no device
@@ -168,6 +170,7 @@ ID3D11Device* OnDeviceCreated(HRESULT result, ID3D11Device** device_pointer, ID3
 
    bool created = false;
    DeviceProxy::Wrap(reinterpret_cast<void**>(device_pointer), __uuidof(ID3D11Device), device, &OnDeviceReleased, created);
+   Utils::DevTrace::Line("D3D11 device {} adopted, a new proxy (so Luma's device setup runs): {}", static_cast<const void*>(device), created);
    if (created)
    {
       Scope::Guard scope;
@@ -181,6 +184,10 @@ HRESULT WINAPI CreateDevice(IDXGIAdapter* adapter, D3D_DRIVER_TYPE driver_type, 
    ID3D11Device** device, D3D_FEATURE_LEVEL* feature_level, ID3D11DeviceContext** immediate_context)
 {
    const bool game_call = !Scope::IsActive();
+   if (game_call)
+      Utils::DevTrace::Phase("a D3D11CreateDevice outside Luma's scope");
+   Utils::DevTrace::Line("D3D11CreateDevice starts: outside Luma's scope {}, driver type {}, flags {:#x}, adapter {}, {} feature levels, wants a device {}, called by {}", game_call,
+      int(driver_type), flags, Utils::DevTrace::Adapter(adapter), feature_level_count, device != nullptr, Utils::DevTrace::Callers());
    const D3D_FEATURE_LEVEL game_feature_level = GetGameFeatureLevel(feature_levels, feature_level_count);
    if (game_call)
    {
@@ -194,6 +201,7 @@ HRESULT WINAPI CreateDevice(IDXGIAdapter* adapter, D3D_DRIVER_TYPE driver_type, 
       result = original_create_device(adapter, driver_type, software, flags, feature_levels, feature_level_count, sdk_version,
          device, feature_level, immediate_context);
    }
+   Utils::DevTrace::Line("D3D11CreateDevice returned {:#010x}, device {}", static_cast<uint32_t>(result), Utils::DevTrace::Deref(reinterpret_cast<void* const*>(device)));
    if (game_call)
       HideRaisedFeatureLevel(result, game_feature_level, device, feature_level);
    OnDeviceCreated(result, device, immediate_context);
@@ -210,6 +218,10 @@ HRESULT WINAPI CreateDeviceAndSwapChain(IDXGIAdapter* adapter, D3D_DRIVER_TYPE d
    DXGI_SWAP_CHAIN_DESC requested_swapchain_desc = {};
    bool has_requested_swapchain_desc = false;
    const bool game_call = !Scope::IsActive();
+   if (game_call)
+      Utils::DevTrace::Phase("a D3D11CreateDeviceAndSwapChain outside Luma's scope");
+   Utils::DevTrace::Line("D3D11CreateDeviceAndSwapChain starts: outside Luma's scope {}, driver type {}, flags {:#x}, adapter {}, swapchain {}, called by {}", game_call,
+      int(driver_type), flags, Utils::DevTrace::Adapter(adapter), Utils::DevTrace::SwapChainDesc(swapchain_desc), Utils::DevTrace::Callers());
    const D3D_FEATURE_LEVEL game_feature_level = GetGameFeatureLevel(feature_levels, feature_level_count);
    if (game_call)
    {
@@ -231,6 +243,8 @@ HRESULT WINAPI CreateDeviceAndSwapChain(IDXGIAdapter* adapter, D3D_DRIVER_TYPE d
       result = original_create_device_and_swapchain(adapter, driver_type, software, flags, feature_levels, feature_level_count, sdk_version,
          swapchain_desc, swapchain, device, feature_level, immediate_context);
    }
+   Utils::DevTrace::Line("D3D11CreateDeviceAndSwapChain returned {:#010x}, device {}, swapchain {}", static_cast<uint32_t>(result),
+      Utils::DevTrace::Deref(reinterpret_cast<void* const*>(device)), Utils::DevTrace::Deref(reinterpret_cast<void* const*>(swapchain)));
    if (game_call)
       HideRaisedFeatureLevel(result, game_feature_level, device, feature_level);
    ID3D11Device* real_device = OnDeviceCreated(result, device, immediate_context);

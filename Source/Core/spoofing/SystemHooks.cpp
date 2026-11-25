@@ -3,6 +3,8 @@
 #if ENABLE_SAFETYHOOK
 
 #include <intrin.h>
+
+#include "../utils/dev_trace.hpp"
 #include <atomic>
 #include <mutex>
 
@@ -35,7 +37,13 @@ namespace SystemHooks
          const LONG status = kmt_query_adapter_info_hook.stdcall<LONG>(info);
          const AdapterPrivateDataOverride data_override = adapter_private_data_override;
          if (data_override && info && info->type == kmt_query_umdriver_private && info->private_driver_data && Hooks::IsAddressInModule(_ReturnAddress(), adapter_private_data_override_module))
+         {
+            static std::atomic<int> trace_count = 0;
+            if (Luma::Utils::DevTrace::Allow(trace_count, 8))
+               Luma::Utils::DevTrace::Line("AMD spoof: D3DKMTQueryAdapterInfo private data overridden (size {}, real status {:#x}) for {}", info->private_driver_data_size, status,
+                  Luma::Utils::DevTrace::Where(_ReturnAddress()));
             return data_override(info->private_driver_data, info->private_driver_data_size, status);
+         }
          return status;
       }
 
@@ -50,6 +58,9 @@ namespace SystemHooks
          wchar_t module_name_w[MAX_PATH] = {};
          if (module_name && Hooks::IsAddressInModule(_ReturnAddress(), hidden_module_caller) && MultiByteToWideChar(CP_ACP, 0, module_name, -1, module_name_w, MAX_PATH) && IsHiddenModule(module_name_w))
          {
+            static std::atomic<int> trace_count = 0;
+            if (Luma::Utils::DevTrace::Allow(trace_count, 8))
+               Luma::Utils::DevTrace::Line("AMD spoof: GetModuleHandleA({}) hidden from {}", module_name, Luma::Utils::DevTrace::Where(_ReturnAddress()));
             SetLastError(ERROR_MOD_NOT_FOUND);
             return nullptr;
          }
@@ -60,6 +71,9 @@ namespace SystemHooks
       {
          if (module_name && Hooks::IsAddressInModule(_ReturnAddress(), hidden_module_caller) && IsHiddenModule(module_name))
          {
+            static std::atomic<int> trace_count = 0;
+            if (Luma::Utils::DevTrace::Allow(trace_count, 8))
+               Luma::Utils::DevTrace::Line("AMD spoof: GetModuleHandleW hid a module from {}", Luma::Utils::DevTrace::Where(_ReturnAddress()));
             SetLastError(ERROR_MOD_NOT_FOUND);
             return nullptr;
          }
@@ -69,9 +83,12 @@ namespace SystemHooks
       bool CreateHook(safetyhook::InlineHook& hook, const wchar_t* module_name, const char* function_name, void* destination)
       {
          void* const target = GetProcAddress(GetModuleHandleW(module_name), function_name);
+         // Its first bytes show whether another tool hooked it already
+         Luma::Utils::DevTrace::Line("AMD spoof: hooking {} at {}, first bytes {}", function_name, Luma::Utils::DevTrace::Where(target), Luma::Utils::DevTrace::FirstBytes(target));
          if (!target)
             return false;
          auto new_hook = safetyhook::InlineHook::create(target, destination, safetyhook::InlineHook::StartDisabled);
+         Luma::Utils::DevTrace::Line("AMD spoof: {} hook created: {}", function_name, bool(new_hook));
          if (!new_hook)
             return false;
          hook = std::move(*new_hook);

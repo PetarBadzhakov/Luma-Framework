@@ -1,5 +1,6 @@
 #include "D3D12Interop.h"
 #include "../utils/log.hpp"
+#include "../utils/dev_trace.hpp"
 
 #if ENABLE_D3D12_INTEROP
 
@@ -90,6 +91,7 @@ namespace D3D12Interop
 
    bool Init(Context& context, ID3D11Device* device, IDXGIAdapter* adapter)
    {
+      Luma::Utils::DevTrace::Line("D3D12 interop setup starts: DX11 device {}, adapter given {}", static_cast<const void*>(device), adapter != nullptr);
       // DX11 fences sharing requires Windows 10 1703+
       context.device_11 = device;
       ComPtr<ID3D11Device5> device_11_5;
@@ -109,7 +111,9 @@ namespace D3D12Interop
          Log(Luma::Utils::Log::Level::Error, "Couldn't retrieve the DX11 adapter or load DX12");
          return false;
       }
+      Luma::Utils::DevTrace::Line("D3D12 interop: D3D12CreateDevice starts, adapter {}", Luma::Utils::DevTrace::Adapter(context.adapter.Get()));
       const HRESULT create_hr = d3d12_create_device(context.adapter.Get(), D3D_FEATURE_LEVEL_12_0, IID_PPV_ARGS(&context.device_12));
+      Luma::Utils::DevTrace::Line("D3D12 interop: D3D12CreateDevice returned {:#010x}, device {}", unsigned(create_hr), static_cast<const void*>(context.device_12.Get()));
       if (FAILED(create_hr))
       {
          Log(Luma::Utils::Log::Level::Error, std::format("D3D12CreateDevice failed, hr = {:#010x}", unsigned(create_hr)));
@@ -157,9 +161,11 @@ namespace D3D12Interop
       }
 
       // Make sure textures can actually be shared
+      Luma::Utils::DevTrace::Line("D3D12 interop: the shared texture test starts");
       SharedTexture test_texture;
       if (!CreateSharedTexture(context, test_texture, 1, 1, DXGI_FORMAT_R8G8B8A8_UNORM, true))
          return false;
+      Luma::Utils::DevTrace::Line("D3D12 interop: the shared texture test passed");
 
       Log(Luma::Utils::Log::Level::Info, "Initialized");
       return true;

@@ -24,6 +24,7 @@
 #include "hooks/third_party_modules.hpp"
 #include "hooks/vtables.hpp"
 #include "utils/depth_guard.hpp"
+#include "utils/dev_trace.hpp"
 #include "utils/log.hpp"
 #include "utils/modules.hpp"
 
@@ -311,7 +312,9 @@ void ReportSwapchain(HRESULT result, IDXGISwapChain* swapchain, IUnknown* creato
    if (requested)
       SetGameDesc(base.Get(), *requested);
    Lifetime::Track(base.Get(), device.Get(), &OnSwapchainReleased);
+   Utils::DevTrace::Line("Luma's swapchain setup starts: swapchain {}, device {}", static_cast<const void*>(base.Get()), static_cast<const void*>(device.Get()));
    Callbacks::PostCreateSwapChain(base.Get(), device.Get());
+   Utils::DevTrace::Line("Luma's swapchain setup ends: swapchain {}", static_cast<const void*>(base.Get()));
 }
 
 // Overlays create swapchains of their own (Steam does to find DXGI's methods), which the game never holds
@@ -352,12 +355,20 @@ HRESULT STDMETHODCALLTYPE CreateSwapChain(IDXGIFactory* factory, IUnknown* devic
       Callbacks::PreCreateSwapChain(game_desc);
       desc = &game_desc;
    }
+   if (requested)
+      Utils::DevTrace::Phase("the game's CreateSwapChain");
+   Utils::DevTrace::Line("CreateSwapChain starts: device {}, {}, outermost {}, inside Luma's scope {}, called by {}", static_cast<const void*>(device), Utils::DevTrace::SwapChainDesc(desc),
+      guard.IsOutermost(), Scope::IsActive(), Utils::DevTrace::Callers());
    const HRESULT result = original_create_swapchain(factory, device, desc, swapchain);
+   Utils::DevTrace::Line("CreateSwapChain returned {:#010x}, swapchain {}", static_cast<uint32_t>(result), Utils::DevTrace::Deref(reinterpret_cast<void* const*>(swapchain)));
    if (guard.IsOutermost())
    {
       ReportSwapchain(result, swapchain ? *swapchain : nullptr, device, requested);
       if (SUCCEEDED(result) && requested && ShouldWrap())
+      {
+         Utils::DevTrace::Line("CreateSwapChain: the game's swapchain gets Luma's proxy");
          SwapchainProxy::Wrap(swapchain);
+      }
    }
    return result;
 }
@@ -384,12 +395,20 @@ HRESULT STDMETHODCALLTYPE CreateSwapChainForHwnd(IDXGIFactory2* factory, IUnknow
       if (fullscreen_desc || !game_fullscreen_desc.Windowed)
          fullscreen_desc = &game_fullscreen_desc;
    }
+   if (requested)
+      Utils::DevTrace::Phase("the game's CreateSwapChainForHwnd");
+   Utils::DevTrace::Line("CreateSwapChainForHwnd starts: device {}, {}, window {}, outermost {}, inside Luma's scope {}, called by {}", static_cast<const void*>(device),
+      Utils::DevTrace::SwapChainDesc1(desc), static_cast<const void*>(hwnd), guard.IsOutermost(), Scope::IsActive(), Utils::DevTrace::Callers());
    const HRESULT result = original_create_swapchain_for_hwnd(factory, device, hwnd, desc, fullscreen_desc, output, swapchain);
+   Utils::DevTrace::Line("CreateSwapChainForHwnd returned {:#010x}, swapchain {}", static_cast<uint32_t>(result), Utils::DevTrace::Deref(reinterpret_cast<void* const*>(swapchain)));
    if (guard.IsOutermost())
    {
       ReportSwapchain(result, swapchain ? *swapchain : nullptr, device, requested);
       if (SUCCEEDED(result) && requested && ShouldWrap())
+      {
+         Utils::DevTrace::Line("CreateSwapChainForHwnd: the game's swapchain gets Luma's proxy");
          SwapchainProxy::Wrap(swapchain);
+      }
    }
    return result;
 }
