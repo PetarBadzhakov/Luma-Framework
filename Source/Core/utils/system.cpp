@@ -5,7 +5,7 @@
 #include <intrin.h>
 
 // For "GetFileVersionInfoSize" etc
-#pragma comment(lib, "Version.lib")
+#pragma comment(lib, "version.lib")
 
 namespace System
 {
