@@ -73,6 +73,71 @@
                                  "cacheVariables":  {
                                                         "CMAKE_BUILD_TYPE":  "Development-Release"
                                                     }
+                             },
+                             {
+                                 "name":  "linux-x64-base",
+                                 "hidden":  true,
+                                 "generator":  "Ninja",
+                                 "binaryDir":  "${sourceDir}/build/${presetName}",
+                                 "toolchainFile":  "${sourceDir}/CMake/Toolchains/ClangCL.cmake",
+                                 "condition":  {
+                                                   "type":  "notEquals",
+                                                   "lhs":  "${hostSystemName}",
+                                                   "rhs":  "Windows"
+                                               },
+                                 "cacheVariables":  {
+                                                        "LUMA_TARGET_ARCH":  "x64"
+                                                    }
+                             },
+                             {
+                                 "name":  "linux-win32-base",
+                                 "hidden":  true,
+                                 "inherits":  "linux-x64-base",
+                                 "cacheVariables":  {
+                                                        "LUMA_TARGET_ARCH":  "x86"
+                                                    }
+                             },
+                             {
+                                 "name":  "linux-x64-development-debug",
+                                 "inherits":  "linux-x64-base",
+                                 "cacheVariables":  {
+                                                        "CMAKE_BUILD_TYPE":  "Development-Debug"
+                                                    }
+                             },
+                             {
+                                 "name":  "linux-x64-development-release",
+                                 "inherits":  "linux-x64-base",
+                                 "cacheVariables":  {
+                                                        "CMAKE_BUILD_TYPE":  "Development-Release"
+                                                    }
+                             },
+                             {
+                                 "name":  "linux-x64-test-release",
+                                 "inherits":  "linux-x64-base",
+                                 "cacheVariables":  {
+                                                        "CMAKE_BUILD_TYPE":  "Test-Release"
+                                                    }
+                             },
+                             {
+                                 "name":  "linux-x64-publishing-release",
+                                 "inherits":  "linux-x64-base",
+                                 "cacheVariables":  {
+                                                        "CMAKE_BUILD_TYPE":  "Publishing-Release"
+                                                    }
+                             },
+                             {
+                                 "name":  "linux-win32-development-debug",
+                                 "inherits":  "linux-win32-base",
+                                 "cacheVariables":  {
+                                                        "CMAKE_BUILD_TYPE":  "Development-Debug"
+                                                    }
+                             },
+                             {
+                                 "name":  "linux-win32-development-release",
+                                 "inherits":  "linux-win32-base",
+                                 "cacheVariables":  {
+                                                        "CMAKE_BUILD_TYPE":  "Development-Release"
+                                                    }
                              }
                          ],
     "buildPresets":  [
@@ -99,6 +164,30 @@
                          {
                              "name":  "win32-development-release",
                              "configurePreset":  "win32-development-release"
+                         },
+                         {
+                             "name":  "linux-x64-development-debug",
+                             "configurePreset":  "linux-x64-development-debug"
+                         },
+                         {
+                             "name":  "linux-x64-development-release",
+                             "configurePreset":  "linux-x64-development-release"
+                         },
+                         {
+                             "name":  "linux-x64-test-release",
+                             "configurePreset":  "linux-x64-test-release"
+                         },
+                         {
+                             "name":  "linux-x64-publishing-release",
+                             "configurePreset":  "linux-x64-publishing-release"
+                         },
+                         {
+                             "name":  "linux-win32-development-debug",
+                             "configurePreset":  "linux-win32-development-debug"
+                         },
+                         {
+                             "name":  "linux-win32-development-release",
+                             "configurePreset":  "linux-win32-development-release"
                          }
                      ]
 }
