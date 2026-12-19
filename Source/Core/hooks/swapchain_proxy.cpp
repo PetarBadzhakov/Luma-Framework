@@ -428,7 +428,7 @@ private:
    void* next_present1 = nullptr;
 
    template <typename Call>
-   static auto Forward(Call call)
+   static auto Forward(Call call) -> decltype(call()) // Not deduced: the methods above use it before clang parses its body
    {
       Forwarding forwarding;
       return call();

@@ -29,7 +29,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <windows.h>
-#include <Softpub.h>
+#include <softpub.h>
 #include <wincrypt.h>
 #include <wintrust.h>
 #include <inttypes.h>

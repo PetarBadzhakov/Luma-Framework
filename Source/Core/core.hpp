@@ -20,9 +20,9 @@
 
 #define LOG_VERBOSE ((DEVELOPMENT || TEST) && 0)
 
-#pragma comment(lib, "Gdi32.lib") // For "SetDeviceGammaRamp"
+#pragma comment(lib, "gdi32.lib") // For "SetDeviceGammaRamp"
 #pragma comment(lib, "dxguid.lib")
-#pragma comment(lib, "Dxva2.lib")   // For "SetMonitorBrightness"
+#pragma comment(lib, "dxva2.lib") // For "SetMonitorBrightness"
 
 #define _USE_MATH_DEFINES
 
@@ -33,9 +33,9 @@
 #include <Windows.h>
 #if DEVELOPMENT
 #include <sddl.h> // For the MCP pipe's security descriptor
-#pragma comment(lib, "Advapi32.lib")
+#pragma comment(lib, "advapi32.lib")
 #endif
-#include <HighLevelMonitorConfigurationAPI.h> // For "SetMonitorBrightness"
+#include <highlevelmonitorconfigurationapi.h> // For "SetMonitorBrightness"
 
 #include <cstdio>
 #include <filesystem>
